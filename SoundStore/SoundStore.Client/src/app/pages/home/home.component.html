@@ -1,0 +1,161 @@
+<!-- Hero Banner -->
+<section style="background: linear-gradient(135deg, var(--primary) 0%, #1E3A5F 100%); position: relative; overflow: hidden;">
+  <div class="container py-5">
+    <div class="row align-items-center min-vh-50" style="min-height: 420px;">
+      <div class="col-lg-6 text-white py-5">
+        <span class="badge px-3 py-2 mb-3" style="background: rgba(255,255,255,0.15); font-size: 0.85rem; letter-spacing: 1px;">PREMIUM AUDIO</span>
+        <h1 style="font-size: 3rem; font-weight: 800; line-height: 1.15; letter-spacing: -1px;">Experience Sound<br>Like Never Before</h1>
+        <p class="mt-3 mb-4" style="color: rgba(255,255,255,0.7); font-size: 1.1rem; max-width: 480px;">
+          Discover our curated collection of premium headphones, earbuds, and speakers from the world's top audio brands.
+        </p>
+        <div class="d-flex gap-3">
+          <a routerLink="/products" class="btn btn-lg px-4" style="background: var(--accent); color: white; font-weight: 700; border-radius: 30px;">
+            Shop Now <i class="bi bi-arrow-right ms-2"></i>
+          </a>
+          <a routerLink="/products?categoryId=3" class="btn btn-lg px-4" style="border: 2px solid rgba(255,255,255,0.3); color: white; border-radius: 30px; font-weight: 600;">
+            Wireless Earbuds
+          </a>
+        </div>
+      </div>
+      <div class="col-lg-6 text-center d-none d-lg-block">
+        <div style="font-size: 15rem; opacity: 0.1; position: absolute; right: -2rem; top: 50%; transform: translateY(-50%);">
+          <i class="bi bi-headphones"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="position: absolute; bottom: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, var(--accent), var(--success), var(--warning));"></div>
+</section>
+
+<div class="page-container">
+  <!-- Categories -->
+  <section class="mb-5">
+    <h2 class="section-title">Shop by Category</h2>
+    <div class="row g-3">
+      @for (cat of categories(); track cat.id) {
+        <div class="col-6 col-md-4 col-lg-3">
+          <a [routerLink]="['/products']" [queryParams]="{categoryId: cat.id}" class="text-decoration-none">
+            <div class="card border-0 shadow-sm h-100 text-center p-3" style="border-radius: var(--radius); transition: all 0.2s; cursor: pointer;"
+                 onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='var(--card-shadow-hover)'"
+                 onmouseout="this.style.transform=''; this.style.boxShadow=''">
+              <div class="mx-auto my-2 rounded-circle d-flex align-items-center justify-content-center"
+                   style="width: 64px; height: 64px; background: color-mix(in srgb, var(--accent) 10%, transparent);">
+                <i class="bi fs-3" style="color: var(--accent);"
+                   [class.bi-headphones]="cat.name.includes('Headphone')"
+                   [class.bi-earbuds]="cat.name.includes('Earbud') || cat.name.includes('Earphone')"
+                   [class.bi-speaker]="cat.name.includes('Speaker')"
+                   [class.bi-mic-fill]="cat.name.includes('Microphone')"
+                   [class.bi-controller]="cat.name.includes('Gaming')"
+                   [class.bi-usb-plug]="cat.name.includes('Cable')"
+                   [class.bi-gear]="cat.name.includes('Accessor')"
+                   [class.bi-music-note-beamed]="!cat.name.includes('Headphone') && !cat.name.includes('Earbud') && !cat.name.includes('Earphone') && !cat.name.includes('Speaker') && !cat.name.includes('Microphone') && !cat.name.includes('Gaming') && !cat.name.includes('Cable') && !cat.name.includes('Accessor')"></i>
+              </div>
+              <h6 class="mt-2 mb-1 fw-semibold">{{ cat.name }}</h6>
+              <small class="text-muted">{{ cat.productCount }} products</small>
+            </div>
+          </a>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Featured Products -->
+  <section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="section-title" style="margin-bottom: 0;">Featured Products</h2>
+      <a routerLink="/products" class="text-decoration-none" style="color: var(--accent); font-weight: 600; font-size: 0.9rem;">
+        View All <i class="bi bi-arrow-right"></i>
+      </a>
+    </div>
+    <div class="row g-3">
+      @for (product of featuredProducts(); track product.id) {
+        <div class="col-6 col-md-4 col-lg-3">
+          <div class="card-product h-100" [routerLink]="['/products', product.id]">
+            <div class="position-relative overflow-hidden" style="background: var(--bg); height: 200px; display: flex; align-items: center; justify-content: center;">
+              @if (product.images.length) {
+                <img [src]="product.images[0].url" [alt]="product.name" style="max-height: 160px; max-width: 90%; object-fit: contain; transition: transform 0.3s;" class="p-3">
+              } @else {
+                <i class="bi bi-image text-muted" style="font-size: 4rem;"></i>
+              }
+              @if (getDiscount(product)) {
+                <span class="position-absolute top-0 start-0 m-2 badge" style="background: var(--danger); font-size: 0.7rem;">-{{ getDiscount(product) }}%</span>
+              }
+            </div>
+            <div class="p-3">
+              <p class="text-muted mb-1" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px;">{{ product.brandName }}</p>
+              <h6 class="fw-semibold mb-1" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.9rem;">{{ product.name }}</h6>
+              <div class="d-flex align-items-center gap-1 mb-1">
+                @for (star of getStars(product.averageRating); track $index) {
+                  <i class="bi" [class.bi-star-fill]="star" [class.bi-star]="!star" style="font-size: 0.75rem; color: var(--warning);"></i>
+                }
+                <span class="rating-count">({{ product.reviewCount }})</span>
+              </div>
+              <div class="d-flex align-items-center">
+                <span class="price-current">${{ product.price | number:'1.2-2' }}</span>
+                @if (product.compareAtPrice) {
+                  <span class="price-original">${{ product.compareAtPrice | number:'1.2-2' }}</span>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- New Arrivals -->
+  <section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="section-title" style="margin-bottom: 0;">New Arrivals</h2>
+      <a routerLink="/products?sortBy=newest" class="text-decoration-none" style="color: var(--accent); font-weight: 600; font-size: 0.9rem;">
+        View All <i class="bi bi-arrow-right"></i>
+      </a>
+    </div>
+    <div class="row g-3">
+      @for (product of recentProducts(); track product.id) {
+        <div class="col-6 col-md-4 col-lg-3">
+          <div class="card-product h-100" [routerLink]="['/products', product.id]">
+            <div class="overflow-hidden" style="background: var(--bg); height: 200px; display: flex; align-items: center; justify-content: center;">
+              @if (product.images?.length) {
+                <img [src]="product.images[0]?.url || ''" [alt]="product.name" style="max-height: 160px; max-width: 90%; object-fit: contain;" class="p-3">
+              } @else {
+                <i class="bi bi-image text-muted" style="font-size: 4rem;"></i>
+              }
+            </div>
+            <div class="p-3">
+              <p class="text-muted mb-1" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px;">{{ product.brandName }}</p>
+              <h6 class="fw-semibold mb-1" style="font-size: 0.9rem;">{{ product.name }}</h6>
+              <span class="price-current">${{ product.price | number:'1.2-2' }}</span>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Trust Banner -->
+  <section class="text-center py-4 px-3 mb-4" style="background: white; border-radius: var(--radius); box-shadow: var(--card-shadow);">
+    <div class="row g-3">
+      <div class="col-6 col-md-3">
+        <i class="bi bi-truck fs-3" style="color: var(--accent);"></i>
+        <h6 class="mt-2 mb-0 fw-semibold">Free Shipping</h6>
+        <small class="text-muted">On orders over $100</small>
+      </div>
+      <div class="col-6 col-md-3">
+        <i class="bi bi-shield-check fs-3" style="color: var(--success);"></i>
+        <h6 class="mt-2 mb-0 fw-semibold">Secure Payment</h6>
+        <small class="text-muted">100% secure checkout</small>
+      </div>
+      <div class="col-6 col-md-3">
+        <i class="bi bi-arrow-repeat fs-3" style="color: var(--warning);"></i>
+        <h6 class="mt-2 mb-0 fw-semibold">30-Day Returns</h6>
+        <small class="text-muted">Hassle-free returns</small>
+      </div>
+      <div class="col-6 col-md-3">
+        <i class="bi bi-headset fs-3" style="color: var(--danger);"></i>
+        <h6 class="mt-2 mb-0 fw-semibold">24/7 Support</h6>
+        <small class="text-muted">Dedicated support team</small>
+      </div>
+    </div>
+  </section>
+</div>

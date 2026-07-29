@@ -1,0 +1,28 @@
+<div class="page-container">
+  <div class="row justify-content-center">
+    <div class="col-md-5 col-lg-4">
+      <div class="card border-0 shadow-sm p-4" style="border-radius: var(--radius);">
+        <div class="text-center mb-4">
+          <i class="bi bi-soundwave fs-1" style="color: var(--accent);"></i>
+          <h3 class="fw-bold mt-2">Welcome Back</h3>
+          <p class="text-muted">Sign in to your SoundStore account</p>
+        </div>
+
+        @if (error) { <div class="alert alert-danger py-2" style="font-size: 0.85rem;">{{ error }}</div> }
+
+        <div class="mb-3">
+          <label class="form-label" style="font-size: 0.85rem;">Email</label>
+          <input type="email" class="form-control" [(ngModel)]="email" placeholder="Enter your email">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" style="font-size: 0.85rem;">Password</label>
+          <input type="password" class="form-control" [(ngModel)]="password" placeholder="Enter your password">
+        </div>
+        <button class="btn btn-lg w-100 fw-bold mb-3" style="background: var(--accent); color: white; border-radius: var(--radius-sm);" (click)="login()" [disabled]="loading">
+          @if (loading) { <span class="spinner-border spinner-border-sm me-2"></span> }Sign In
+        </button>
+        <p class="text-center mb-0" style="font-size: 0.85rem;">Don't have an account? <a routerLink="/register" style="color: var(--accent); font-weight: 600;">Register</a></p>
+      </div>
+    </div>
+  </div>
+</div>

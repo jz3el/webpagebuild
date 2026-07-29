@@ -1,0 +1,184 @@
+<div class="page-container">
+  @if (loading()) {
+    <div class="row g-4">
+      <div class="col-md-6"><div class="skeleton" style="height: 400px;"></div></div>
+      <div class="col-md-6"><div class="skeleton" style="height: 400px;"></div></div>
+    </div>
+  } @else if (product()) {
+    @let p = product()!;
+    <nav aria-label="breadcrumb" class="mb-3">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a routerLink="/">Home</a></li>
+        <li class="breadcrumb-item"><a [routerLink]="['/products']" [queryParams]="{categoryId: p.categoryId}">{{ p.categoryName }}</a></li>
+        <li class="breadcrumb-item active">{{ p.name }}</li>
+      </ol>
+    </nav>
+
+    <div class="row g-4">
+      <!-- Product Images -->
+      <div class="col-md-6">
+        <div class="card border-0 shadow-sm p-4 text-center" style="border-radius: var(--radius); background: white;">
+          <img [src]="selectedImage()" [alt]="p.name" style="max-height: 400px; max-width: 100%; object-fit: contain;">
+        </div>
+        @if (p.images.length > 1) {
+          <div class="d-flex gap-2 mt-2">
+            @for (img of p.images; track img.id) {
+              <div class="border rounded p-1" [class.border-primary]="selectedImage() === img.url"
+                   (click)="selectImage(img.url)" style="cursor: pointer; width: 70px; height: 70px;">
+                <img [src]="img.url" [alt]="img.altText" style="width: 100%; height: 100%; object-fit: contain;">
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Product Info -->
+      <div class="col-md-6">
+        <p class="text-muted mb-1" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">{{ p.brandName }}</p>
+        <h1 class="fw-bold mb-2" style="font-size: 1.75rem;">{{ p.name }}</h1>
+
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <div class="star-rating">
+            @for (star of getStars(p.averageRating); track $index) {
+              <i class="bi" [class.bi-star-fill]="star" [class.bi-star]="!star"></i>
+            }
+          </div>
+          <span class="text-muted" style="font-size: 0.85rem;">({{ p.reviewCount }} reviews)</span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <span class="price-current" style="font-size: 2rem;">${{ p.price | number:'1.2-2' }}</span>
+          @if (p.compareAtPrice) {
+            <span class="price-original" style="font-size: 1.1rem;">${{ p.compareAtPrice | number:'1.2-2' }}</span>
+            <span class="discount-badge">-{{ getDiscount() }}%</span>
+          }
+        </div>
+
+        <p class="mb-1">
+          <span class="badge" [class.bg-success]="p.stockQuantity > 0" [class.bg-danger]="p.stockQuantity === 0">
+            {{ stockStatus }}
+          </span>
+        </p>
+        <p class="text-muted" style="font-size: 0.85rem;">SKU: {{ p.sku || 'N/A' }}</p>
+
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <label class="fw-semibold" style="font-size: 0.9rem;">Qty:</label>
+          <div class="input-group" style="width: 120px;">
+            <button class="btn btn-outline-secondary btn-sm" (click)="decrementQty()">-</button>
+            <input type="number" class="form-control form-control-sm text-center" [(ngModel)]="quantity" min="1">
+            <button class="btn btn-outline-secondary btn-sm" (click)="incrementQty()">+</button>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 mb-3">
+          <button class="btn btn-lg px-4 flex-grow-1" style="background: var(--accent); color: white; font-weight: 700; border-radius: var(--radius-sm);" (click)="addToCart()">
+            <i class="bi bi-cart-plus me-2"></i>Add to Cart
+          </button>
+          <button class="btn btn-lg px-3 flex-grow-1" style="background: var(--success); color: white; font-weight: 700; border-radius: var(--radius-sm);" (click)="buyNow()">
+            Buy Now
+          </button>
+          <button class="btn btn-lg px-3" [class.btn-outline-danger]="isInWishlist()" [class.btn-outline-secondary]="!isInWishlist()"
+                  style="border-radius: var(--radius-sm);" (click)="toggleWishlist()">
+            <i class="bi" [class.bi-heart-fill]="isInWishlist()" [class.bi-heart]="!isInWishlist()"></i>
+          </button>
+        </div>
+
+        <!-- Trust Badges -->
+        <div class="d-flex gap-3 mt-3 pt-3 border-top" style="font-size: 0.8rem;">
+          <span class="text-muted"><i class="bi bi-truck me-1"></i>Free Shipping over $100</span>
+          <span class="text-muted"><i class="bi bi-shield-check me-1"></i>Secure Checkout</span>
+          <span class="text-muted"><i class="bi bi-arrow-repeat me-1"></i>30-Day Returns</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Description & Reviews Tabs -->
+    <div class="mt-5">
+      <ul class="nav nav-tabs border-bottom mb-3">
+        <li class="nav-item"><button class="nav-link active">Description</button></li>
+        <li class="nav-item"><button class="nav-link">Reviews ({{ p.reviewCount }})</button></li>
+      </ul>
+
+      <div class="row g-4">
+        <div class="col-lg-8">
+          <div class="card border-0 shadow-sm p-4" style="border-radius: var(--radius);">
+            <h5 class="fw-bold mb-3">Product Description</h5>
+            <p style="white-space: pre-line; color: var(--text-muted); line-height: 1.8;">{{ p.description }}</p>
+          </div>
+        </div>
+
+        <!-- Review Summary -->
+        <div class="col-lg-4">
+          <div class="card border-0 shadow-sm p-4" style="border-radius: var(--radius);">
+            <h6 class="fw-bold mb-3">Customer Reviews</h6>
+            @if (reviewSummary()) {
+              @let s = reviewSummary()!;
+              <div class="text-center mb-3">
+                <div style="font-size: 3rem; font-weight: 800; color: var(--primary);">{{ s.averageRating | number:'1.1-1' }}</div>
+                <div class="star-rating mb-1">
+                  @for (star of getStars(s.averageRating); track $index) {
+                    <i class="bi" [class.bi-star-fill]="star" [class.bi-star]="!star"></i>
+                  }
+                </div>
+                <small class="text-muted">{{ s.totalReviews }} reviews</small>
+              </div>
+              @for (star of [5,4,3,2,1]; track star) {
+                <div class="d-flex align-items-center gap-2 mb-1" style="font-size: 0.8rem;">
+                  <span style="width: 20px;">{{ star }}</span>
+                  <i class="bi bi-star-fill" style="color: var(--warning); font-size: 0.7rem;"></i>
+                  <div class="flex-grow-1" style="height: 6px; background: var(--border); border-radius: 3px;">
+                    <div [style.width.%]="getRatingPercent(star)" style="height: 100%; background: var(--warning); border-radius: 3px;"></div>
+                  </div>
+                  <span style="width: 30px; text-align: right; color: var(--text-muted);">{{ s.ratingDistribution[star] || 0 }}</span>
+                </div>
+              }
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Review List -->
+      <div class="mt-4">
+        <h5 class="fw-bold mb-3">Reviews</h5>
+        @for (review of reviews(); track review.id) {
+          <div class="card border-0 shadow-sm p-3 mb-2" style="border-radius: var(--radius-sm);">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <div class="fw-semibold" style="font-size: 0.9rem;">{{ review.userName }}</div>
+                <div class="star-rating mb-1">
+                  @for (star of getStars(review.rating); track $index) {
+                    <i class="bi" [class.bi-star-fill]="star" [class.bi-star]="!star" style="font-size: 0.7rem;"></i>
+                  }
+                </div>
+                @if (review.title) { <h6 class="fw-semibold">{{ review.title }}</h6> }
+                @if (review.comment) { <p class="text-muted mb-0" style="font-size: 0.9rem;">{{ review.comment }}</p> }
+              </div>
+              <small class="text-muted">{{ review.createdAt | date:'mediumDate' }}</small>
+            </div>
+          </div>
+        } @empty {
+          <p class="text-muted text-center py-3">No reviews yet. Be the first to review this product!</p>
+        }
+
+        <!-- Add Review -->
+        @if (authService.isLoggedIn()) {
+          <div class="card border-0 shadow-sm p-4 mt-3" style="border-radius: var(--radius);">
+            <h6 class="fw-bold mb-3">Write a Review</h6>
+            <div class="mb-2">
+              <label class="form-label" style="font-size: 0.85rem;">Rating</label>
+              <div class="d-flex gap-1">
+                @for (star of [1,2,3,4,5]; track star) {
+                  <i class="bi fs-5" [class.bi-star-fill]="star <= newReview.rating" [class.bi-star]="star > newReview.rating"
+                     style="color: var(--warning); cursor: pointer;" (click)="newReview.rating = star"></i>
+                }
+              </div>
+            </div>
+            <input type="text" class="form-control form-control-sm mb-2" placeholder="Title (optional)" [(ngModel)]="newReview.title">
+            <textarea class="form-control form-control-sm mb-2" rows="3" placeholder="Your review..." [(ngModel)]="newReview.comment"></textarea>
+            <button class="btn btn-primary-custom btn-sm" (click)="submitReview()">Submit Review</button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</div>

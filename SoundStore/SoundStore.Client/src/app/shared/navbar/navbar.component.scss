@@ -1,0 +1,10 @@
+.nav-link:hover { color: var(--accent-light) !important; }
+.dropdown-menu { background: white; border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--card-shadow-hover); padding: 0.5rem 0; }
+.dropdown-item { padding: 0.5rem 1rem; font-size: 0.9rem; cursor: pointer; &:hover { background: var(--bg); } }
+.form-control::placeholder { color: rgba(255,255,255,0.5); }
+.form-control:focus { box-shadow: none; border-color: var(--accent-light); background: rgba(255,255,255,0.15); }
+@media (max-width: 991px) {
+  .navbar-collapse { background: var(--primary); padding: 1rem; border-radius: 0 0 var(--radius) var(--radius); margin-top: 0.5rem; }
+  .dropdown-menu { position: static !important; box-shadow: none; background: transparent; border: none; }
+  .dropdown-item { color: rgba(255,255,255,0.8) !important; &:hover { color: white !important; background: rgba(255,255,255,0.1); } }
+}

@@ -1,0 +1,7 @@
+:host { display: block; }
+
+.card-product:hover img { transform: scale(1.05); }
+
+@media (max-width: 576px) {
+  h1 { font-size: 2rem !important; }
+}

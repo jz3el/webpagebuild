@@ -1,0 +1,102 @@
+<div class="page-container">
+  <h2 class="section-title">Admin Dashboard</h2>
+  @if (loading()) {
+    <div class="row g-3">@for (i of [1,2,3,4]; track i) {<div class="col-6 col-md-3"><div class="skeleton" style="height: 100px;"></div></div>}</div>
+  } @else if (dashboard()) {
+    @let d = dashboard()!;
+    <!-- Stats Cards -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 text-center" style="border-radius: var(--radius); border-left: 4px solid var(--accent);">
+        <small class="text-muted">Total Sales</small><h3 class="fw-bold mb-0">{{ d.totalSales }}</h3></div></div>
+      <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 text-center" style="border-radius: var(--radius); border-left: 4px solid var(--success);">
+        <small class="text-muted">Revenue</small><h3 class="fw-bold mb-0">\${{ d.totalRevenue | number:'1.0-0' }}</h3></div></div>
+      <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 text-center" style="border-radius: var(--radius); border-left: 4px solid var(--warning);">
+        <small class="text-muted">Products</small><h3 class="fw-bold mb-0">{{ d.totalProducts }}</h3></div></div>
+      <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 text-center" style="border-radius: var(--radius); border-left: 4px solid var(--danger);">
+        <small class="text-muted">Users</small><h3 class="fw-bold mb-0">{{ d.totalUsers }}</h3></div></div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Monthly Sales Chart -->
+      <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-3" style="border-radius: var(--radius);">
+          <h6 class="fw-bold mb-3">Monthly Sales</h6>
+          <div style="max-height: 250px;">
+            @for (ms of d.monthlySales; track ms.month) {
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <small style="width: 60px; font-size: 0.75rem;">{{ ms.month }}</small>
+                <div class="flex-grow-1" style="height: 20px; background: var(--border); border-radius: 4px; overflow: hidden;">
+                  <div style="height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.5s;"
+                       [style.width.%]="(ms.revenue / (d.monthlySales.length ? d.monthlySales[d.monthlySales.length-1].revenue : 1)) * 100"></div>
+                </div>
+                <small style="width: 60px; text-align: right;">\${{ ms.revenue | number:'1.0-0' }}</small>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Products -->
+      <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-3" style="border-radius: var(--radius);">
+          <h6 class="fw-bold mb-3">Top Products</h6>
+          @for (tp of d.topProducts; track tp.productId) {
+            <div class="d-flex align-items-center gap-2 mb-2 pb-2 border-bottom">
+              <span class="badge rounded-pill" style="background: var(--accent); width: 24px;">{{ $index + 1 }}</span>
+              <img [src]="tp.imageUrl" style="width: 40px; height: 40px; object-fit: contain;">
+              <div class="flex-grow-1"><small class="fw-semibold">{{ tp.productName }}</small></div>
+              <small>{{ tp.unitsSold }} sold</small>
+              <small class="fw-semibold">\${{ tp.revenue | number:'1.0-0' }}</small>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Recent Orders -->
+      <div class="col-12">
+        <div class="card border-0 shadow-sm p-3" style="border-radius: var(--radius);">
+          <h6 class="fw-bold mb-3">Recent Orders</h6>
+          <div class="table-responsive">
+            <table class="table table-sm mb-0">
+              <thead><tr><th>Order #</th><th>Customer</th><th>Total</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+              <tbody>
+                @for (order of d.recentOrders; track order.id) {
+                  <tr>
+                    <td class="fw-semibold">{{ order.orderNumber }}</td>
+                    <td>{{ order.customerName }}</td>
+                    <td>\${{ order.total | number:'1.2-2' }}</td>
+                    <td><span class="badge {{ getStatusClass(order.status) }}">{{ order.status }}</span></td>
+                    <td><small>{{ order.createdAt | date:'short' }}</small></td>
+                    <td>
+                      <select class="form-select form-select-sm" (change)="updateStatus(order.id, $event)" style="width: 130px;">
+                        <option [selected]="order.status === 'Pending'">Pending</option>
+                        <option [selected]="order.status === 'Processing'">Processing</option>
+                        <option [selected]="order.status === 'Packed'">Packed</option>
+                        <option [selected]="order.status === 'Shipped'">Shipped</option>
+                        <option [selected]="order.status === 'Delivered'">Delivered</option>
+                        <option [selected]="order.status === 'Cancelled'">Cancelled</option>
+                      </select>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Low Stock -->
+      <div class="col-12">
+        <div class="card border-0 shadow-sm p-3" style="border-radius: var(--radius);">
+          <h6 class="fw-bold mb-3">Low Stock Alert</h6>
+          <div class="row g-2">
+            @for (p of d.lowStockProducts; track p.id) {
+              <div class="col-md-4 col-lg-3"><div class="d-flex align-items-center gap-2 border rounded p-2" style="font-size: 0.85rem;">
+                <img [src]="p.imageUrl" style="width: 40px; height: 40px; object-fit: contain;"><div><span class="fw-semibold">{{ p.name }}</span><br><span class="text-danger">Stock: Low</span></div></div></div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

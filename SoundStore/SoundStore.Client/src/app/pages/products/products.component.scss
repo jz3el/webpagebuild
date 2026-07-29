@@ -1,0 +1,5 @@
+:host { display: block; }
+.card-product:hover img { transform: scale(1.05); }
+.page-link { color: var(--accent); border-color: var(--border); cursor: pointer; }
+.page-item.active .page-link { background: var(--accent); border-color: var(--accent); color: white; }
+.form-select:focus { border-color: var(--accent); box-shadow: 0 0 0 0.2rem rgba(37,99,235,0.15); }
