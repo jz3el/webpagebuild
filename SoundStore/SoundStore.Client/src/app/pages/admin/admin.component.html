@@ -26,8 +26,8 @@
               <div class="d-flex align-items-center gap-2 mb-2">
                 <small style="width: 60px; font-size: 0.75rem;">{{ ms.month }}</small>
                 <div class="flex-grow-1" style="height: 20px; background: var(--border); border-radius: 4px; overflow: hidden;">
-                  <div style="height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.5s;"
-                       [style.width.%]="(ms.revenue / (d.monthlySales.length ? d.monthlySales[d.monthlySales.length-1].revenue : 1)) * 100"></div>
+                   <div style="height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.5s;"
+                        [style.width.%]="(ms.revenue / ((d.monthlySales && d.monthlySales.length > 0) ? d.monthlySales[d.monthlySales.length-1].revenue : 1)) * 100"></div>
                 </div>
                 <small style="width: 60px; text-align: right;">\${{ ms.revenue | number:'1.0-0' }}</small>
               </div>

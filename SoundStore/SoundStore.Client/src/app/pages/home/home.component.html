@@ -72,7 +72,7 @@
         <div class="col-6 col-md-4 col-lg-3">
           <div class="card-product h-100" [routerLink]="['/products', product.id]">
             <div class="position-relative overflow-hidden" style="background: var(--bg); height: 200px; display: flex; align-items: center; justify-content: center;">
-              @if (product.images.length) {
+              @if (product.images && product.images.length > 0) {
                 <img [src]="product.images[0].url" [alt]="product.name" style="max-height: 160px; max-width: 90%; object-fit: contain; transition: transform 0.3s;" class="p-3">
               } @else {
                 <i class="bi bi-image text-muted" style="font-size: 4rem;"></i>
@@ -116,7 +116,7 @@
         <div class="col-6 col-md-4 col-lg-3">
           <div class="card-product h-100" [routerLink]="['/products', product.id]">
             <div class="overflow-hidden" style="background: var(--bg); height: 200px; display: flex; align-items: center; justify-content: center;">
-              @if (product.images?.length) {
+              @if (product.images && product.images.length > 0) {
                 <img [src]="product.images[0]?.url || ''" [alt]="product.name" style="max-height: 160px; max-width: 90%; object-fit: contain;" class="p-3">
               } @else {
                 <i class="bi bi-image text-muted" style="font-size: 4rem;"></i>
