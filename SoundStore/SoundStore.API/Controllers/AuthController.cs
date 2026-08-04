@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SoundStore.API.Common;
 using SoundStore.API.DTOs;
 using SoundStore.API.Interfaces;
@@ -7,6 +8,7 @@ namespace SoundStore.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[EnableRateLimiting("auth")]
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;

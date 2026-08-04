@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CartService } from '../../core/services/cart.service';
 import { OrderService } from '../../core/services/order.service';
+import { ConfigService } from '../../core/services/config.service';
 import { Address } from '../../models/order.model';
 import { ToastrService } from 'ngx-toastr';
 
@@ -16,6 +17,7 @@ import { ToastrService } from 'ngx-toastr';
 export class CheckoutComponent implements OnInit {
   cartService = inject(CartService);
   private orderService = inject(OrderService);
+  private configService = inject(ConfigService);
   private toastr = inject(ToastrService);
   private router = inject(Router);
 
@@ -29,6 +31,7 @@ export class CheckoutComponent implements OnInit {
   newAddress: Address = { id: 0, fullName: '', phoneNumber: '', streetAddress: '', city: '', state: '', zipCode: '', country: 'US', isDefault: false, type: 'Shipping' };
 
   ngOnInit(): void {
+    this.configService.load().subscribe();
     this.cartService.loadCart().subscribe();
     this.orderService.getAddresses().subscribe(res => {
       this.addresses.set(res.data);
@@ -40,8 +43,15 @@ export class CheckoutComponent implements OnInit {
     });
   }
 
-  get shipping(): number { return this.cartService.subtotal() > 100 ? 0 : 9.99; }
-  get tax(): number { return this.cartService.subtotal() * 0.08; }
+  get shipping(): number {
+    const config = this.configService.config();
+    if (!config) return 0;
+    return this.cartService.subtotal() > config.freeShippingThreshold ? 0 : config.shippingFee;
+  }
+  get tax(): number {
+    const config = this.configService.config();
+    return this.cartService.subtotal() * (config?.taxRate ?? 0.08);
+  }
   get total(): number { return this.cartService.subtotal() + this.shipping + this.tax; }
 
   addAddress(): void {

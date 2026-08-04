@@ -15,6 +15,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.CompareAtPrice).HasColumnType("decimal(18,2)");
         builder.Property(p => p.Sku).HasMaxLength(50);
         builder.HasIndex(p => p.Sku).IsUnique();
+        builder.Property(p => p.Version).IsConcurrencyToken().HasDefaultValue(1L);
 
         builder.HasOne(p => p.Category)
             .WithMany(c => c.Products)

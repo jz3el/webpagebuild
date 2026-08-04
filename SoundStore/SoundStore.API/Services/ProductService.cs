@@ -25,11 +25,11 @@ public class ProductService : IProductService
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var search = filter.Search.ToLower();
-            query = query.Where(p => p.Name.ToLower().Contains(search) ||
-                                     p.Description.ToLower().Contains(search) ||
-                                     p.Category.Name.ToLower().Contains(search) ||
-                                     p.Brand.Name.ToLower().Contains(search));
+            var search = filter.Search.Trim();
+            query = query.Where(p => p.Name.Contains(search) ||
+                                     p.Description.Contains(search) ||
+                                     p.Category.Name.Contains(search) ||
+                                     p.Brand.Name.Contains(search));
         }
 
         if (filter.CategoryId.HasValue)
@@ -126,6 +126,8 @@ public class ProductService : IProductService
 
     public async Task<ProductDto> CreateProductAsync(CreateProductDto dto)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
         var product = new Models.Product
         {
             Name = dto.Name,
@@ -158,6 +160,8 @@ public class ProductService : IProductService
             await _context.SaveChangesAsync();
         }
 
+        await transaction.CommitAsync();
+
         return (await GetProductByIdAsync(product.Id))!;
     }
 
@@ -177,6 +181,7 @@ public class ProductService : IProductService
         product.CategoryId = dto.CategoryId;
         product.BrandId = dto.BrandId;
         product.UpdatedAt = DateTime.UtcNow;
+        product.Version++;
 
         await _context.SaveChangesAsync();
         return (await GetProductByIdAsync(id))!;
@@ -187,7 +192,9 @@ public class ProductService : IProductService
         var product = await _context.Products.FindAsync(id)
             ?? throw new KeyNotFoundException("Product not found.");
 
-        _context.Products.Remove(product);
+        product.IsActive = false;
+        product.UpdatedAt = DateTime.UtcNow;
+        product.Version++;
         await _context.SaveChangesAsync();
     }
 

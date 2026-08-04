@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { Order, CreateOrderRequest, Address } from '../../models/order.model';
 import { ApiResponse } from '../../models/api-response.model';
 import { Dashboard } from '../../models/dashboard.model';
+import { PaginatedResult } from '../../models/product.model';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
@@ -38,13 +39,13 @@ export class OrderService {
     return this.http.get<ApiResponse<Dashboard>>(`${this.apiUrl}/admin/dashboard`);
   }
 
-  getAllOrders(): Observable<ApiResponse<Order[]>> {
-    return this.http.get<ApiResponse<Order[]>>(`${this.apiUrl}/orders/admin/all`);
+  getAllOrders(page = 1, pageSize = 20): Observable<ApiResponse<PaginatedResult<Order>>> {
+    return this.http.get<ApiResponse<PaginatedResult<Order>>>(`${this.apiUrl}/orders/admin/all`, {
+      params: { page, pageSize }
+    });
   }
 
   updateOrderStatus(id: number, status: string): Observable<ApiResponse<Order>> {
-    return this.http.put<ApiResponse<Order>>(`${this.apiUrl}/orders/admin/${id}/status`, JSON.stringify(status), {
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return this.http.put<ApiResponse<Order>>(`${this.apiUrl}/orders/admin/${id}/status`, { status });
   }
 }

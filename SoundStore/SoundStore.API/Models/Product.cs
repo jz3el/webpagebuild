@@ -11,6 +11,7 @@ public class Product
     public string? Sku { get; set; }
     public bool IsActive { get; set; } = true;
     public bool IsFeatured { get; set; }
+    public long Version { get; set; }
     public double AverageRating { get; set; }
     public int ReviewCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

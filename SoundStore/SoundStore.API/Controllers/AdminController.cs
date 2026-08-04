@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SoundStore.API.Common;
+using SoundStore.API.DTOs;
 using SoundStore.API.Interfaces;
 
 namespace SoundStore.API.Controllers;

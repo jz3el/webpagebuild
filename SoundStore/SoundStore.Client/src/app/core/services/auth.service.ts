@@ -14,15 +14,21 @@ export class AuthService {
   private tokenSignal = signal<string | null>(this.getStoredToken());
   private rolesSignal = signal<string[]>(this.getStoredRoles());
   private userNameSignal = signal<string | null>(this.getStoredName());
+  private refreshTokenSignal = signal<string | null>(this.getStoredRefreshToken());
 
   token = this.tokenSignal.asReadonly();
   roles = this.rolesSignal.asReadonly();
   userName = this.userNameSignal.asReadonly();
+  refreshToken = this.refreshTokenSignal.asReadonly();
   isAdmin = computed(() => this.rolesSignal().includes('Admin'));
   isLoggedIn = computed(() => !!this.tokenSignal());
 
   private getStoredToken(): string | null {
     return localStorage.getItem('token');
+  }
+
+  private getStoredRefreshToken(): string | null {
+    return localStorage.getItem('refreshToken');
   }
 
   private getStoredRoles(): string[] {
@@ -64,10 +70,11 @@ export class AuthService {
     this.tokenSignal.set(null);
     this.rolesSignal.set([]);
     this.userNameSignal.set(null);
+    this.refreshTokenSignal.set(null);
     this.router.navigate(['/']);
   }
 
-  refreshToken(token: string, refreshToken: string): Observable<ApiResponse<AuthResponse>> {
+  refreshSession(token: string, refreshToken: string): Observable<ApiResponse<AuthResponse>> {
     return this.http.post<ApiResponse<AuthResponse>>(`${this.apiUrl}/refresh`, {
       accessToken: token,
       refreshToken: refreshToken
@@ -86,6 +93,7 @@ export class AuthService {
     localStorage.setItem('roles', JSON.stringify(data.roles));
     localStorage.setItem('userName', data.fullName);
     this.tokenSignal.set(data.token);
+    this.refreshTokenSignal.set(data.refreshToken);
     this.rolesSignal.set(data.roles);
     this.userNameSignal.set(data.fullName);
   }

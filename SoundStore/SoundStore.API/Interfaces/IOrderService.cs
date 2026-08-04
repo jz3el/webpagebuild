@@ -8,8 +8,8 @@ public interface IOrderService
     Task<OrderDto?> GetOrderByIdAsync(string userId, int orderId);
     Task<List<OrderDto>> GetUserOrdersAsync(string userId);
     Task<OrderDto> CancelOrderAsync(string userId, int orderId);
-    Task<List<OrderDto>> GetAllOrdersAsync();
-    Task<OrderDto> UpdateOrderStatusAsync(int orderId, string status);
+    Task<PaginatedResult<OrderDto>> GetAllOrdersAsync(int page, int pageSize);
+    Task<OrderDto> UpdateOrderStatusAsync(int orderId, UpdateOrderStatusDto dto);
 }
 
 public class CreateOrderDto
@@ -17,6 +17,11 @@ public class CreateOrderDto
     public int ShippingAddressId { get; set; }
     public int BillingAddressId { get; set; }
     public string? Notes { get; set; }
+}
+
+public class UpdateOrderStatusDto
+{
+    public string Status { get; set; } = string.Empty;
 }
 
 public class OrderDto

@@ -1,4 +1,9 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Web;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using SoundStore.API.Common;
 using SoundStore.API.DTOs;
 using SoundStore.API.Helpers;
 using SoundStore.API.Interfaces;
@@ -11,12 +16,24 @@ public class AuthService : IAuthService
     private readonly UserManager<User> _userManager;
     private readonly SignInManager<User> _signInManager;
     private readonly JwtHelper _jwtHelper;
+    private readonly IEmailService _emailService;
+    private readonly IOptions<JwtSettings> _jwtSettings;
+    private readonly IOptions<FrontendSettings> _frontendSettings;
 
-    public AuthService(UserManager<User> userManager, SignInManager<User> signInManager, JwtHelper jwtHelper)
+    public AuthService(
+        UserManager<User> userManager,
+        SignInManager<User> signInManager,
+        JwtHelper jwtHelper,
+        IEmailService emailService,
+        IOptions<JwtSettings> jwtSettings,
+        IOptions<FrontendSettings> frontendSettings)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _jwtHelper = jwtHelper;
+        _emailService = emailService;
+        _jwtSettings = jwtSettings;
+        _frontendSettings = frontendSettings;
     }
 
     public async Task<AuthResponseDto> RegisterAsync(RegisterDto dto)
@@ -69,7 +86,9 @@ public class AuthService : IAuthService
             throw new UnauthorizedAccessException("Invalid token claims.");
 
         var user = await _userManager.FindByIdAsync(userId);
-        if (user == null || user.RefreshToken != dto.RefreshToken || user.RefreshTokenExpiryTime <= DateTime.UtcNow)
+        if (user == null ||
+            user.RefreshToken != HashRefreshToken(dto.RefreshToken) ||
+            user.RefreshTokenExpiryTime <= DateTime.UtcNow)
             throw new UnauthorizedAccessException("Invalid refresh token.");
 
         return await GenerateAuthResponseAsync(user);
@@ -78,11 +97,21 @@ public class AuthService : IAuthService
     public async Task ForgotPasswordAsync(string email)
     {
         var user = await _userManager.FindByEmailAsync(email);
-        if (user == null) return;
+        if (user == null || user.Email == null) return;
 
-        // In production, send email with reset token
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-        // For now just log it
+        var encodedToken = HttpUtility.UrlEncode(token);
+        var encodedEmail = HttpUtility.UrlEncode(user.Email);
+        var baseUrl = string.IsNullOrWhiteSpace(_frontendSettings.Value.BaseUrl)
+            ? "http://localhost:4200"
+            : _frontendSettings.Value.BaseUrl.TrimEnd('/');
+
+        var resetUrl = $"{baseUrl}/reset-password?email={encodedEmail}&token={encodedToken}";
+        var body = $"<p>Hello {user.FirstName},</p><p>You requested a password reset. Click the link below to choose a new password:</p>" +
+                   $"<p><a href=\"{resetUrl}\">Reset your password</a></p>" +
+                   "<p>If you did not request this, you can safely ignore this email.</p>";
+
+        await _emailService.SendAsync(user.Email, "SoundStore - Password Reset", body);
     }
 
     public async Task ResetPasswordAsync(ResetPasswordDto dto)
@@ -105,8 +134,8 @@ public class AuthService : IAuthService
         var accessToken = _jwtHelper.GenerateAccessToken(user, roles);
         var refreshToken = _jwtHelper.GenerateRefreshToken();
 
-        user.RefreshToken = refreshToken;
-        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(7);
+        user.RefreshToken = HashRefreshToken(refreshToken);
+        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(_jwtSettings.Value.RefreshTokenExpirationDays);
         await _userManager.UpdateAsync(user);
 
         return new AuthResponseDto
@@ -116,7 +145,13 @@ public class AuthService : IAuthService
             Email = user.Email!,
             FullName = $"{user.FirstName} {user.LastName}",
             Roles = roles.ToList(),
-            ExpiresAt = DateTime.UtcNow.AddHours(1)
+            ExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.Value.AccessTokenExpirationMinutes)
         };
+    }
+
+    private static string HashRefreshToken(string token)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        return Convert.ToBase64String(bytes);
     }
 }

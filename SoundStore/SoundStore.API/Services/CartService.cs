@@ -17,8 +17,6 @@ public class CartService : ICartService
     public async Task<List<CartItemDto>> GetCartAsync(string userId)
     {
         return await _context.CartItems
-            .Include(c => c.Product)
-            .ThenInclude(p => p.Images)
             .Where(c => c.UserId == userId)
             .Select(c => new CartItemDto
             {
@@ -27,33 +25,60 @@ public class CartService : ICartService
                 ProductName = c.Product.Name,
                 ProductImage = c.Product.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault() ?? "",
                 Price = c.Product.Price,
-                Quantity = c.Quantity
+                Quantity = c.Quantity,
             })
             .ToListAsync();
     }
 
     public async Task<CartItemDto> AddToCartAsync(string userId, AddCartItemDto dto)
     {
+        if (dto.Quantity <= 0)
+            throw new ArgumentException("Quantity must be greater than zero.");
+
         var product = await _context.Products.FindAsync(dto.ProductId)
             ?? throw new KeyNotFoundException("Product not found.");
+
+        if (!product.IsActive)
+            throw new ArgumentException("Product is not available.");
+
+        if (product.StockQuantity < dto.Quantity)
+            throw new ArgumentException($"Only {product.StockQuantity} of \"{product.Name}\" are in stock.");
 
         var existingItem = await _context.CartItems
             .FirstOrDefaultAsync(c => c.UserId == userId && c.ProductId == dto.ProductId);
 
         if (existingItem != null)
         {
-            existingItem.Quantity += dto.Quantity;
-            await _context.SaveChangesAsync();
-
-            return new CartItemDto
+            const int maxAttempts = 5;
+            for (var attempt = 0; attempt < maxAttempts; attempt++)
             {
-                Id = existingItem.Id,
-                ProductId = product.Id,
-                ProductName = product.Name,
-                ProductImage = "",
-                Price = product.Price,
-                Quantity = existingItem.Quantity
-            };
+                var newQuantity = existingItem.Quantity + dto.Quantity;
+                if (newQuantity > product.StockQuantity)
+                    throw new ArgumentException($"Only {product.StockQuantity} of \"{product.Name}\" are in stock.");
+
+                var updated = await _context.CartItems
+                    .Where(c => c.Id == existingItem.Id && c.UserId == userId && c.Quantity == existingItem.Quantity)
+                    .ExecuteUpdateAsync(s => s.SetProperty(c => c.Quantity, c => c.Quantity + dto.Quantity));
+
+                if (updated == 1)
+                {
+                    return new CartItemDto
+                    {
+                        Id = existingItem.Id,
+                        ProductId = product.Id,
+                        ProductName = product.Name,
+                        ProductImage = "",
+                        Price = product.Price,
+                        Quantity = newQuantity,
+                    };
+                }
+
+                existingItem = await _context.CartItems
+                    .FirstOrDefaultAsync(c => c.UserId == userId && c.ProductId == dto.ProductId)
+                    ?? throw new KeyNotFoundException("Cart item not found.");
+            }
+
+            throw new InvalidOperationException("Cart is busy. Please try again.");
         }
 
         var cartItem = new CartItem
@@ -73,35 +98,60 @@ public class CartService : ICartService
             ProductName = product.Name,
             ProductImage = "",
             Price = product.Price,
-            Quantity = cartItem.Quantity
+            Quantity = cartItem.Quantity,
         };
     }
 
     public async Task<CartItemDto> UpdateQuantityAsync(string userId, int cartItemId, int quantity)
     {
+        if (quantity <= 0)
+        {
+            var item = await _context.CartItems
+                .FirstOrDefaultAsync(c => c.Id == cartItemId && c.UserId == userId)
+                ?? throw new KeyNotFoundException("Cart item not found.");
+
+            _context.CartItems.Remove(item);
+            await _context.SaveChangesAsync();
+            return new CartItemDto { Id = cartItemId, Quantity = 0 };
+        }
+
         var cartItem = await _context.CartItems
             .Include(c => c.Product)
             .FirstOrDefaultAsync(c => c.Id == cartItemId && c.UserId == userId)
             ?? throw new KeyNotFoundException("Cart item not found.");
 
-        if (quantity <= 0)
+        if (cartItem.Product.StockQuantity < quantity)
+            throw new ArgumentException($"Only {cartItem.Product.StockQuantity} of \"{cartItem.Product.Name}\" are in stock.");
+
+        const int maxAttempts = 5;
+        for (var attempt = 0; attempt < maxAttempts; attempt++)
         {
-            _context.CartItems.Remove(cartItem);
-            await _context.SaveChangesAsync();
-            return new CartItemDto { Id = cartItemId, Quantity = 0 };
+            var updated = await _context.CartItems
+                .Where(c => c.Id == cartItemId && c.UserId == userId && c.Quantity == cartItem.Quantity)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Quantity, quantity));
+
+            if (updated == 1)
+            {
+                return new CartItemDto
+                {
+                    Id = cartItem.Id,
+                    ProductId = cartItem.ProductId,
+                    ProductName = cartItem.Product.Name,
+                    Price = cartItem.Product.Price,
+                    Quantity = quantity,
+                };
+            }
+
+            cartItem = await _context.CartItems
+                .Include(c => c.Product)
+                .FirstOrDefaultAsync(c => c.Id == cartItemId && c.UserId == userId)
+                ?? throw new KeyNotFoundException("Cart item not found.");
+
+            if (cartItem.Product.StockQuantity < quantity)
+                throw new ArgumentException($"Only {cartItem.Product.StockQuantity} of \"{cartItem.Product.Name}\" are in stock.");
         }
 
-        cartItem.Quantity = quantity;
-        await _context.SaveChangesAsync();
-
-        return new CartItemDto
-        {
-            Id = cartItem.Id,
-            ProductId = cartItem.ProductId,
-            ProductName = cartItem.Product.Name,
-            Price = cartItem.Product.Price,
-            Quantity = cartItem.Quantity
-        };
+        throw new InvalidOperationException("Cart is busy. Please try again.");
     }
 
     public async Task RemoveFromCartAsync(string userId, int cartItemId)

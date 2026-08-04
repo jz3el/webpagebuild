@@ -1,20 +1,28 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using SoundStore.API.Common;
 using SoundStore.API.Data;
+using SoundStore.API.DTOs;
 using SoundStore.API.Interfaces;
+using SoundStore.API.Models;
 
 namespace SoundStore.API.Services;
 
 public class OrderService : IOrderService
 {
     private readonly ApplicationDbContext _context;
+    private readonly PricingSettings _pricing;
 
-    public OrderService(ApplicationDbContext context)
+    public OrderService(ApplicationDbContext context, IOptions<PricingSettings> pricing)
     {
         _context = context;
+        _pricing = pricing.Value;
     }
 
     public async Task<OrderDto> CreateOrderAsync(string userId, CreateOrderDto dto)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
         var cartItems = await _context.CartItems
             .Include(c => c.Product)
             .Where(c => c.UserId == userId)
@@ -31,9 +39,27 @@ public class OrderService : IOrderService
             .FirstOrDefaultAsync(a => a.Id == dto.BillingAddressId && a.UserId == userId)
             ?? throw new KeyNotFoundException("Billing address not found.");
 
+        foreach (var item in cartItems)
+        {
+            if (item.Product.StockQuantity < item.Quantity)
+                throw new ArgumentException($"Insufficient stock for \"{item.Product.Name}\".");
+        }
+
+        foreach (var item in cartItems)
+        {
+            var updated = await _context.Products
+                .Where(p => p.Id == item.ProductId && p.StockQuantity >= item.Quantity)
+                .ExecuteUpdateAsync(s => s.SetProperty(
+                    p => p.StockQuantity,
+                    p => p.StockQuantity - item.Quantity));
+
+            if (updated == 0)
+                throw new ArgumentException($"Insufficient stock for \"{item.Product.Name}\".");
+        }
+
         var subtotal = cartItems.Sum(c => c.Product.Price * c.Quantity);
-        var shipping = subtotal > 100 ? 0 : 9.99m;
-        var tax = Math.Round(subtotal * 0.08m, 2);
+        var shipping = subtotal >= _pricing.FreeShippingThreshold ? 0 : _pricing.ShippingFee;
+        var tax = Math.Round(subtotal * _pricing.TaxRate, 2);
         var total = subtotal + shipping + tax;
 
         var order = new Models.Order
@@ -58,158 +84,144 @@ public class OrderService : IOrderService
         };
 
         _context.Orders.Add(order);
-
-        foreach (var cartItem in cartItems)
-        {
-            cartItem.Product.StockQuantity -= cartItem.Quantity;
-        }
-
         _context.CartItems.RemoveRange(cartItems);
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
-        return await MapOrderToDto(order);
+        return await GetOrderByIdAsync(userId, order.Id) ?? throw new InvalidOperationException("Order could not be created.");
     }
 
     public async Task<OrderDto?> GetOrderByIdAsync(string userId, int orderId)
     {
-        var order = await _context.Orders
-            .Include(o => o.User)
-            .Include(o => o.ShippingAddress)
-            .Include(o => o.BillingAddress)
-            .Include(o => o.OrderItems)
-            .ThenInclude(oi => oi.Product)
-            .ThenInclude(p => p.Images)
-            .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == userId);
-
-        return order == null ? null : await MapOrderToDto(order);
+        return await ProjectOrders(
+                _context.Orders.Where(o => o.Id == orderId && o.UserId == userId))
+            .FirstOrDefaultAsync();
     }
 
     public async Task<List<OrderDto>> GetUserOrdersAsync(string userId)
     {
-        var orders = await _context.Orders
-            .Include(o => o.User)
-            .Include(o => o.ShippingAddress)
-            .Include(o => o.BillingAddress)
-            .Include(o => o.OrderItems)
-            .ThenInclude(oi => oi.Product)
-            .ThenInclude(p => p.Images)
-            .Where(o => o.UserId == userId)
+        return await ProjectOrders(_context.Orders.Where(o => o.UserId == userId))
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
-
-        var result = new List<OrderDto>();
-        foreach (var order in orders)
-            result.Add(await MapOrderToDto(order));
-
-        return result;
     }
 
     public async Task<OrderDto> CancelOrderAsync(string userId, int orderId)
     {
         var order = await _context.Orders
-            .Include(o => o.OrderItems).ThenInclude(oi => oi.Product)
+            .Include(o => o.OrderItems)
             .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == userId)
             ?? throw new KeyNotFoundException("Order not found.");
 
         if (order.Status != Models.OrderStatus.Pending && order.Status != Models.OrderStatus.Processing)
             throw new ArgumentException("Only pending or processing orders can be cancelled.");
 
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
         order.Status = Models.OrderStatus.Cancelled;
         order.UpdatedAt = DateTime.UtcNow;
 
         foreach (var item in order.OrderItems)
-            item.Product.StockQuantity += item.Quantity;
+        {
+            await _context.Products
+                .Where(p => p.Id == item.ProductId)
+                .ExecuteUpdateAsync(s => s.SetProperty(
+                    p => p.StockQuantity,
+                    p => p.StockQuantity + item.Quantity));
+        }
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
-        return await MapOrderToDto(order);
+        return await GetOrderByIdAsync(userId, orderId) ?? throw new InvalidOperationException("Order not found.");
     }
 
-    public async Task<List<OrderDto>> GetAllOrdersAsync()
+    public async Task<PaginatedResult<OrderDto>> GetAllOrdersAsync(int page, int pageSize)
     {
-        var orders = await _context.Orders
-            .Include(o => o.User)
-            .Include(o => o.ShippingAddress)
-            .Include(o => o.BillingAddress)
-            .Include(o => o.OrderItems)
-            .ThenInclude(oi => oi.Product)
-            .ThenInclude(p => p.Images)
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _context.Orders.AsNoTracking();
+
+        var totalCount = await query.CountAsync();
+        var items = await ProjectOrders(query)
             .OrderByDescending(o => o.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
 
-        var result = new List<OrderDto>();
-        foreach (var order in orders)
-            result.Add(await MapOrderToDto(order));
-
-        return result;
+        return new PaginatedResult<OrderDto>
+        {
+            Items = items,
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
     }
 
-    public async Task<OrderDto> UpdateOrderStatusAsync(int orderId, string status)
+    public async Task<OrderDto> UpdateOrderStatusAsync(int orderId, UpdateOrderStatusDto dto)
     {
         var order = await _context.Orders.FindAsync(orderId)
             ?? throw new KeyNotFoundException("Order not found.");
 
-        if (!Enum.TryParse<Models.OrderStatus>(status, true, out var orderStatus))
+        if (!Enum.TryParse<Models.OrderStatus>(dto.Status, true, out var orderStatus))
             throw new ArgumentException("Invalid order status.");
 
         order.Status = orderStatus;
         order.UpdatedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
 
-        return await MapOrderToDto(order);
+        return await ProjectOrders(_context.Orders.Where(o => o.Id == orderId))
+            .FirstOrDefaultAsync() ?? throw new InvalidOperationException("Order not found.");
     }
 
-    private async Task<OrderDto> MapOrderToDto(Models.Order order)
+    private IQueryable<OrderDto> ProjectOrders(IQueryable<Order> query)
     {
-        if (order.User == null)
-            order.User = (await _context.Users.FindAsync(order.UserId))!;
-
-        return new OrderDto
-        {
-            Id = order.Id,
-            OrderNumber = order.OrderNumber,
-            Subtotal = order.Subtotal,
-            ShippingCost = order.ShippingCost,
-            Tax = order.Tax,
-            Total = order.Total,
-            Status = order.Status.ToString(),
-            Notes = order.Notes,
-            CustomerName = $"{order.User.FirstName} {order.User.LastName}",
-            CustomerEmail = order.User.Email ?? "",
-            CreatedAt = order.CreatedAt,
-            ShippingAddress = new AddressDto
+        return query.Select(o => new OrderDto
             {
-                Id = order.ShippingAddress!.Id,
-                FullName = order.ShippingAddress.FullName,
-                PhoneNumber = order.ShippingAddress.PhoneNumber,
-                StreetAddress = order.ShippingAddress.StreetAddress,
-                City = order.ShippingAddress.City,
-                State = order.ShippingAddress.State,
-                ZipCode = order.ShippingAddress.ZipCode,
-                Country = order.ShippingAddress.Country
-            },
-            BillingAddress = new AddressDto
-            {
-                Id = order.BillingAddress!.Id,
-                FullName = order.BillingAddress.FullName,
-                PhoneNumber = order.BillingAddress.PhoneNumber,
-                StreetAddress = order.BillingAddress.StreetAddress,
-                City = order.BillingAddress.City,
-                State = order.BillingAddress.State,
-                ZipCode = order.BillingAddress.ZipCode,
-                Country = order.BillingAddress.Country
-            },
-            Items = order.OrderItems?.Select(oi => new OrderItemDto
-            {
-                Id = oi.Id,
-                ProductId = oi.ProductId,
-                ProductName = oi.Product?.Name ?? "",
-                ProductImage = oi.Product?.Images?.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault() ?? "",
-                Quantity = oi.Quantity,
-                UnitPrice = oi.UnitPrice,
-                TotalPrice = oi.TotalPrice
-            }).ToList() ?? new()
-        };
+                Id = o.Id,
+                OrderNumber = o.OrderNumber,
+                Subtotal = o.Subtotal,
+                ShippingCost = o.ShippingCost,
+                Tax = o.Tax,
+                Total = o.Total,
+                Status = o.Status.ToString(),
+                Notes = o.Notes,
+                CustomerName = o.User.FirstName + " " + o.User.LastName,
+                CustomerEmail = o.User.Email ?? "",
+                CreatedAt = o.CreatedAt,
+                ShippingAddress = new AddressDto
+                {
+                    Id = o.ShippingAddress.Id,
+                    FullName = o.ShippingAddress.FullName,
+                    PhoneNumber = o.ShippingAddress.PhoneNumber,
+                    StreetAddress = o.ShippingAddress.StreetAddress,
+                    City = o.ShippingAddress.City,
+                    State = o.ShippingAddress.State,
+                    ZipCode = o.ShippingAddress.ZipCode,
+                    Country = o.ShippingAddress.Country
+                },
+                BillingAddress = new AddressDto
+                {
+                    Id = o.BillingAddress.Id,
+                    FullName = o.BillingAddress.FullName,
+                    PhoneNumber = o.BillingAddress.PhoneNumber,
+                    StreetAddress = o.BillingAddress.StreetAddress,
+                    City = o.BillingAddress.City,
+                    State = o.BillingAddress.State,
+                    ZipCode = o.BillingAddress.ZipCode,
+                    Country = o.BillingAddress.Country
+                },
+                Items = o.OrderItems.Select(oi => new OrderItemDto
+                {
+                    Id = oi.Id,
+                    ProductId = oi.ProductId,
+                    ProductName = oi.Product.Name,
+                    ProductImage = oi.Product.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault() ?? "",
+                    Quantity = oi.Quantity,
+                    UnitPrice = oi.UnitPrice,
+                    TotalPrice = oi.TotalPrice
+                }).ToList()
+            });
     }
 }

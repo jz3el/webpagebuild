@@ -105,18 +105,24 @@ public class ReviewService : IReviewService
 
     public async Task<ReviewSummaryDto> GetReviewSummaryAsync(int productId)
     {
-        var reviews = await _context.Reviews
+        var summary = await _context.Reviews
             .Where(r => r.ProductId == productId)
+            .GroupBy(r => r.ProductId)
+            .Select(g => new ReviewSummaryDto
+            {
+                TotalReviews = g.Count(),
+                AverageRating = Math.Round(g.Average(r => r.Rating), 1)
+            })
+            .FirstOrDefaultAsync() ?? new ReviewSummaryDto();
+
+        var distribution = await _context.Reviews
+            .Where(r => r.ProductId == productId)
+            .GroupBy(r => r.Rating)
+            .Select(g => new { Rating = g.Key, Count = g.Count() })
             .ToListAsync();
 
-        var summary = new ReviewSummaryDto
-        {
-            TotalReviews = reviews.Count,
-            AverageRating = reviews.Any() ? Math.Round(reviews.Average(r => r.Rating), 1) : 0
-        };
-
-        for (int i = 1; i <= 5; i++)
-            summary.RatingDistribution[i] = reviews.Count(r => r.Rating == i);
+        foreach (var group in distribution)
+            summary.RatingDistribution[group.Rating] = group.Count;
 
         return summary;
     }
@@ -126,9 +132,19 @@ public class ReviewService : IReviewService
         var product = await _context.Products.FindAsync(productId);
         if (product == null) return;
 
-        var reviews = await _context.Reviews.Where(r => r.ProductId == productId).ToListAsync();
-        product.AverageRating = reviews.Any() ? Math.Round(reviews.Average(r => r.Rating), 2) : 0;
-        product.ReviewCount = reviews.Count;
+        var aggregate = await _context.Reviews
+            .Where(r => r.ProductId == productId)
+            .GroupBy(r => r.ProductId)
+            .Select(g => new
+            {
+                Count = g.Count(),
+                Average = g.Average(r => r.Rating)
+            })
+            .FirstOrDefaultAsync();
+
+        product.AverageRating = aggregate == null ? 0 : Math.Round(aggregate.Average, 2);
+        product.ReviewCount = aggregate?.Count ?? 0;
+        product.Version++;
 
         await _context.SaveChangesAsync();
     }

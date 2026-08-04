@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SoundStore.API.Common;
 using SoundStore.API.Interfaces;
@@ -16,7 +17,7 @@ public class ReviewsController : ControllerBase
         _reviewService = reviewService;
     }
 
-    private string? UserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
+    private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
     [HttpGet("product/{productId:int}")]
     public async Task<ActionResult<ApiResponse<List<ReviewDto>>>> GetProductReviews(int productId)
@@ -33,28 +34,25 @@ public class ReviewsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize]
     public async Task<ActionResult<ApiResponse<ReviewDto>>> Add([FromBody] CreateReviewDto dto)
     {
-        if (string.IsNullOrEmpty(UserId))
-            return Unauthorized(ApiResponse<ReviewDto>.Fail("Please login to review."));
         var result = await _reviewService.AddReviewAsync(UserId, dto);
         return Ok(ApiResponse<ReviewDto>.Ok(result, "Review added."));
     }
 
     [HttpPut("{id:int}")]
+    [Authorize]
     public async Task<ActionResult<ApiResponse<ReviewDto>>> Update(int id, [FromBody] CreateReviewDto dto)
     {
-        if (string.IsNullOrEmpty(UserId))
-            return Unauthorized(ApiResponse<ReviewDto>.Fail("Please login."));
         var result = await _reviewService.UpdateReviewAsync(UserId, id, dto);
         return Ok(ApiResponse<ReviewDto>.Ok(result, "Review updated."));
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize]
     public async Task<ActionResult<ApiResponse>> Delete(int id)
     {
-        if (string.IsNullOrEmpty(UserId))
-            return Unauthorized(ApiResponse.Fail("Please login."));
         await _reviewService.DeleteReviewAsync(UserId, id);
         return Ok(ApiResponse.Ok("Review deleted."));
     }

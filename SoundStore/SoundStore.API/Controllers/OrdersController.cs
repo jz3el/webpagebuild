@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SoundStore.API.Common;
+using SoundStore.API.DTOs;
 using SoundStore.API.Interfaces;
 
 namespace SoundStore.API.Controllers;
@@ -52,17 +53,17 @@ public class OrdersController : ControllerBase
 
     [HttpGet("admin/all")]
     [Authorize(Roles = "Admin")]
-    public async Task<ActionResult<ApiResponse<List<OrderDto>>>> GetAllOrders()
+    public async Task<ActionResult<ApiResponse<PaginatedResult<OrderDto>>>> GetAllOrders([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
     {
-        var result = await _orderService.GetAllOrdersAsync();
-        return Ok(ApiResponse<List<OrderDto>>.Ok(result));
+        var result = await _orderService.GetAllOrdersAsync(page, pageSize);
+        return Ok(ApiResponse<PaginatedResult<OrderDto>>.Ok(result));
     }
 
     [HttpPut("admin/{id:int}/status")]
     [Authorize(Roles = "Admin")]
-    public async Task<ActionResult<ApiResponse<OrderDto>>> UpdateStatus(int id, [FromBody] string status)
+    public async Task<ActionResult<ApiResponse<OrderDto>>> UpdateStatus(int id, [FromBody] UpdateOrderStatusDto dto)
     {
-        var result = await _orderService.UpdateOrderStatusAsync(id, status);
+        var result = await _orderService.UpdateOrderStatusAsync(id, dto);
         return Ok(ApiResponse<OrderDto>.Ok(result, "Order status updated."));
     }
 }

@@ -1,6 +1,6 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Observable, switchMap, tap } from 'rxjs';
 import { CartItem, AddCartItemRequest } from '../../models/cart.model';
 import { ApiResponse } from '../../models/api-response.model';
 
@@ -33,21 +33,21 @@ export class CartService {
     );
   }
 
-  addToCart(dto: AddCartItemRequest): Observable<ApiResponse<CartItem>> {
+  addToCart(dto: AddCartItemRequest): Observable<ApiResponse<CartItem[]>> {
     return this.http.post<ApiResponse<CartItem>>(this.apiUrl, dto).pipe(
-      tap(() => this.loadCart().subscribe())
+      switchMap(() => this.loadCart())
     );
   }
 
-  updateQuantity(id: number, quantity: number): Observable<ApiResponse<CartItem>> {
+  updateQuantity(id: number, quantity: number): Observable<ApiResponse<CartItem[]>> {
     return this.http.put<ApiResponse<CartItem>>(`${this.apiUrl}/${id}`, quantity).pipe(
-      tap(() => this.loadCart().subscribe())
+      switchMap(() => this.loadCart())
     );
   }
 
-  removeItem(id: number): Observable<ApiResponse<void>> {
-    return this.http.delete<ApiResponse<void>>(`${this.apiUrl}/${id}`).pipe(
-      tap(() => this.loadCart().subscribe())
+  removeItem(id: number): Observable<ApiResponse<CartItem[]>> {
+    return this.http.delete<ApiResponse<CartItem>>(`${this.apiUrl}/${id}`).pipe(
+      switchMap(() => this.loadCart())
     );
   }
 
